@@ -15,6 +15,8 @@ async def main():
         n_read = n_think = 0
         while True:
             msg = json.loads(await asyncio.wait_for(ws.recv(), timeout=180))
+            if msg["type"] == "hello":
+                continue
             if msg["type"] == "frame":
                 phase = msg["phase"]
                 if phase == "reading":
@@ -33,4 +35,5 @@ async def main():
                 break
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
