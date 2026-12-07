@@ -35,4 +35,5 @@ async def main():
           f"({OUT.stat().st_size / 1024:.0f} KB)")
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

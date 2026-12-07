@@ -287,6 +287,7 @@ function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   W = stage.clientWidth; H = stage.clientHeight;
   canvas.width = W * DPR; canvas.height = H * DPR;
+  canvas.style.width = W + "px"; canvas.style.height = H + "px";
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 window.addEventListener("resize", resize);
@@ -671,7 +672,8 @@ function playFrame(f) {
 /* ---------------- websocket / replay ---------------- */
 let ws;
 const WS_URL = location.protocol === "file:" || !location.host
-  ? "ws://127.0.0.1:8765/ws" : `ws://${location.host}/ws`;
+  ? "ws://127.0.0.1:8765/ws"
+  : `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ws`;
 const REPLAY = new URLSearchParams(location.search).get("replay")
   || (location.host.endsWith("github.io") ? "demo_session.json" : null);
 const recorded = [];
@@ -679,9 +681,19 @@ const recorded = [];
 function connect() {
   ws = new WebSocket(WS_URL);
   ws.onopen = () => { conn.textContent = "…"; };
-  ws.onclose = () => { conn.textContent = "reconnecting…"; setTimeout(connect, 1500); };
+  ws.onclose = () => {
+    conn.textContent = "reconnecting…";
+    if (busy) { busy = false; if (!REPLAY) send.disabled = false; setPhase("idle"); }
+    setTimeout(connect, 1500);
+  };
   ws.onmessage = ev => {
-    const m = JSON.parse(ev.data);
+    let m;
+    try { m = JSON.parse(ev.data); } catch { return; }
+    if (m.type === "error") {
+      busy = false; if (!REPLAY) send.disabled = false; setPhase("idle");
+      conn.textContent = `error: ${m.error || "invalid request"}`;
+      return;
+    }
     recorded.push(m);
     if (m.type === "hello") {
       layoutRails(m.layers, m.n_layers);
@@ -707,8 +719,10 @@ document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () =
 document.getElementById("export").onclick = () => {
   if (!recorded.some(m => m.type === "frame")) { alert("nothing recorded yet — have a conversation first"); return; }
   const blob = new Blob([JSON.stringify(recorded)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = "session.json"; a.click();
+  a.href = url; a.download = "session.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
 /* replay: play back an exported session with live pacing, then loop */
@@ -726,8 +740,12 @@ async function startReplay(url) {
   document.getElementById("export").style.display = "none";
   document.getElementById("chips").style.display = "none";
   let events;
-  try { events = await (await fetch(url)).json(); }
-  catch { conn.textContent = "replay file not found"; return; }
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    events = await resp.json();
+    if (!Array.isArray(events)) throw new Error("invalid replay format");
+  } catch { conn.textContent = "replay file not found"; return; }
   let i = 0;
   const step = () => {
     if (i >= events.length) { setTimeout(() => { resetAll(); i = 0; step(); }, 3500); return; }

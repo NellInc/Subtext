@@ -38,6 +38,9 @@ async def main():
         r2 = await turn(ws, msgs, "turn2")
         ok = "nate" in r2.lower()
         print(f"\nhistory recall: {'PASS' if ok else 'FAIL'}")
+        if not ok:
+            raise SystemExit(1)
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

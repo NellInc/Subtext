@@ -8,6 +8,7 @@ static SVG, dependency-free.
 Env: GITHUB_TOKEN, REPO ("owner/name"), OUT_DIR (default "media").
 """
 
+import html
 import json
 import math
 import os
@@ -33,7 +34,7 @@ def fetch_star_dates():
                 "X-GitHub-Api-Version": "2022-11-28",
             },
         )
-        with urllib.request.urlopen(req) as r:
+        with urllib.request.urlopen(req, timeout=30) as r:
             batch = json.load(r)
         dates += [
             datetime.fromisoformat(s["starred_at"].replace("Z", "+00:00"))
@@ -87,7 +88,7 @@ def render(dates, theme):
         f'viewBox="0 0 {w} {h}" font-family="Segoe UI, Helvetica, Arial, sans-serif">',
         f'<rect width="{w}" height="{h}" fill="{bg}" rx="8"/>',
         f'<text x="{w / 2}" y="38" text-anchor="middle" fill="{fg}" '
-        f'font-size="22" font-weight="600">Star History — {REPO}</text>',
+        f'font-size="22" font-weight="600">Star History — {html.escape(REPO, quote=True)}</text>',
     ]
     for i in range(6):  # horizontal grid + y labels
         n = y_max * i / 5
